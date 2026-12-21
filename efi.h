@@ -99,5 +99,6 @@ _Static_assert(OFFSET(System, boot) == 96 && OFFSET(Boot, load) == 200 &&
                OFFSET(Boot, install) == 328 && OFFSET(Image, options) == 56,
                "UEFI x64 layout");
 
-Status menu(System *, const u16 *, u8 *);
+typedef struct { u8 live, graphical, verbose; } Selection;
+Status menu(System *, const u16 *, Selection *);
 #endif

@@ -17,7 +17,7 @@ make firmware-test OVMF=/usr/share/edk2/x64/OVMF.4m.fd
 target selects the calling convention and PE/COFF format required by UEFI.
 `make check` uses Python 3 to verify the resulting `build/BOOTX64.EFI`,
 including machine, subsystem, entry point, imports, relocations and section
-permissions. `make firmware-test` adds seven error cases using QEMU x86-64
+permissions. `make firmware-test` adds eight error cases using QEMU x86-64
 and OVMF. Set `QEMU_ACCEL=tcg` to force software emulation. Successful
 end-to-end boots are tested by `make run-test-live` and `make run-test-stage10`
 in the Slopinux repository.
@@ -29,23 +29,29 @@ in the Slopinux repository.
 | `/EFI/BOOT/BOOTX64.EFI` | SlopBoot at the removable-media fallback path |
 | `/slopboot.conf` | Three LF-terminated ASCII lines, example below |
 | `/vmlinuz` | x86-64 kernel built with `CONFIG_EFI_STUB=y` |
-| `/initrd.gz` | Required in mode `1`; 1 byte to 512 MiB |
+| `/initrd.gz` | Required in modes `1` and `L`; 1 byte to 512 MiB |
 
 ```text
 Slopinux Live
-1
+L
 console=tty0 quiet panic=1
 ```
 
 Line one is the menu title (1–63 printable characters). Line two is `1`
 to expose `/initrd.gz` through the Linux initrd media device path and UEFI
-`LoadFile2`, or `0` to boot without it. Line three contains the kernel
+`LoadFile2`, `L` for the same initramfs with the Slopinux Live session
+menu, or `0` to boot without an initramfs. Line three contains the kernel
 command line (1–2000 printable characters). Total limit: 2048 bytes.
 Use a modern Linux EFI stub supporting the initrd media device path.
 In mode `0`, supply the appropriate root and init arguments and build
 all necessary storage and filesystem drivers into the kernel.
 
-The menu starts Linux automatically after two seconds. **Enter** starts
+Live mode offers **G** for `slop.live=graphical` and **T** for
+`slop.live=text`. Enter, V or an eight-second timeout select text.
+The initramfs is responsible for interpreting this option; leave it out
+of the configured command line.
+
+Modes `0` and `1` start Linux automatically after two seconds. **Enter** starts
 immediately, **V** appends `loglevel=7`, and **Esc** returns control to
 firmware. A GOP display gets a pixel logo; the menu uses UEFI text output.
 Errors show the failed step and EFI status.
