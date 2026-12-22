@@ -40,7 +40,7 @@ static void logo(Boot *bs)
                 return;
 }
 
-Status menu(System *st, const u16 *title, u8 *verbose)
+Status menu(System *st, const u16 *title, Selection *choice)
 {
     Output *out = st->out;
     Boot *bs = st->boot;
@@ -50,19 +50,34 @@ Status menu(System *st, const u16 *title, u8 *verbose)
     out->print(out, u"\r\n    SlopBoot  /  ");
     out->print(out, title);
     out->color(out, 7);
-    out->print(out, u"\r\n\r\n    [Enter] Boot now    [V] Verbose    [Esc] Return to firmware\r\n");
+    if (choice->live) {
+        out->print(out, u"\r\n\r\n    [G] Graphical desktop with terminal\r\n");
+        out->color(out, 10);
+        out->print(out, u"    [T] Text console (default)\r\n");
+        out->color(out, 7);
+        out->print(out, u"\r\n    [Enter] Text    [V] Verbose text    [Esc] Return to firmware\r\n");
+    } else {
+        out->print(out, u"\r\n\r\n    [Enter] Boot now    [V] Verbose    [Esc] Return to firmware\r\n");
+    }
     logo(bs);
-    out->print(out, u"\r\n    Starting automatically in 2 seconds...\r\n");
-    for (u32 i = 0; i < 40; ++i) {
+    out->print(out, choice->live ? u"\r\n    Starting automatically in 8 seconds...\r\n" :
+                                  u"\r\n    Starting automatically in 2 seconds...\r\n");
+    for (u32 i = 0; i < (choice->live ? 160u : 40u); ++i) {
         Key key;
         Status rc = st->in ? st->in->key(st->in, &key) : UNSUPPORTED;
         if (!rc) {
             if (key.scan == 23 || key.character == 27)
                 return ABORTED;
             if (key.character == 'v' || key.character == 'V') {
-                *verbose = 1;
+                choice->verbose = 1;
                 break;
             }
+            if (choice->live && (key.character == 'g' || key.character == 'G')) {
+                choice->graphical = 1;
+                break;
+            }
+            if (choice->live && (key.character == 't' || key.character == 'T'))
+                break;
             if (key.character == '\r')
                 break;
         } else if (rc != NOT_READY) {
@@ -71,7 +86,9 @@ Status menu(System *st, const u16 *title, u8 *verbose)
         if (bs->stall(50000))
             break;
     }
-    out->print(out, *verbose ? u"    Loading Linux (verbose)...\r\n" :
+    if (choice->live)
+        out->print(out, choice->graphical ? u"    Graphical desktop\r\n" : u"    Text console\r\n");
+    out->print(out, choice->verbose ? u"    Loading Linux (verbose)...\r\n" :
                                u"    Loading Linux...\r\n");
     return 0;
 }

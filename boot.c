@@ -51,9 +51,9 @@ static Status settings(File *root, u8 *initrd, u32 *length)
         ++i;
     }
     if (!i || i + 4 >= n || config[i+2] != '\n' ||
-        (config[i+1] != '0' && config[i+1] != '1'))
+        (config[i+1] != '0' && config[i+1] != '1' && config[i+1] != 'L'))
         return INVALID;
-    *initrd = config[i+1] == '1';
+    *initrd = config[i+1] != '0' ? config[i+1] : 0;
     *length = 0;
     for (i += 3; i < n-1; ++i) {
         if (config[i] < 32 || config[i] > 126 || *length >= 2000)
@@ -108,7 +108,7 @@ static Status launch(Handle parent, System *st, const u16 **stage)
     File *root;
     if ((rc = fs->root(fs, &root)))
         return rc;
-    u8 initrd = 0, verbose = 0;
+    u8 initrd = 0;
     u32 len = 0;
     *stage = u"\\slopboot.conf";
     rc = settings(root, &initrd, &len);
@@ -127,12 +127,19 @@ static Status launch(Handle parent, System *st, const u16 **stage)
     if (rc)
         return rc;
     *stage = u"boot menu";
-    if ((rc = menu(st, title, &verbose)))
+    Selection choice = {.live = initrd == 'L'};
+    if ((rc = menu(st, title, &choice)))
         return rc;
-    if (verbose) {
-        static const u16 extra[] = u" loglevel=7";
-        for (u32 i = 0; extra[i]; ++i)
-            options[len++] = extra[i];
+    const u16 *extra[] = {
+        choice.live ? (choice.graphical ? u" slop.live=graphical" : u" slop.live=text") : u"",
+        choice.verbose ? u" loglevel=7" : u""
+    };
+    for (u32 j = 0; j < 2; ++j) {
+        for (u32 i = 0; extra[j][i]; ++i) {
+            if (len + 1 >= sizeof options / sizeof *options)
+                return INVALID;
+            options[len++] = extra[j][i];
+        }
     }
     *stage = u"\\vmlinuz";
     Handle kernel = 0, device = 0;
