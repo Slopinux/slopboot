@@ -1,22 +1,18 @@
 BUILD ?= build
-CLANG ?= clang
-LINK ?= lld-link
+RUSTC ?= rustc
 PYTHON ?= python3
-FLAGS := --target=x86_64-pc-windows-msvc -std=c17 -Oz -Wall -Wextra -Werror \
-         -ffreestanding -fno-builtin -nostdinc -fno-stack-protector -mno-red-zone
-OBJS := $(addprefix $(BUILD)/,boot.obj menu.obj)
+FLAGS := --edition 2021 --target x86_64-unknown-uefi -D warnings \
+         -C opt-level=z -C codegen-units=1 -C lto=fat -C panic=abort \
+         -C overflow-checks=on -C strip=symbols -C link-arg=/timestamp:0 -C link-arg=/debug:none \
+         --remap-path-prefix=$(CURDIR)=.
 EFI := $(BUILD)/BOOTX64.EFI
 
 .PHONY: all check
 all: $(EFI)
 
-$(BUILD)/%.obj: %.c efi.h Makefile
+$(EFI): boot.rs efi.rs menu.rs Makefile
 	@mkdir -p $(@D)
-	$(CLANG) $(FLAGS) -c $< -o $@
-
-$(EFI): $(OBJS) Makefile
-	$(LINK) /machine:x64 /subsystem:efi_application /entry:efi_main /nodefaultlib \
-	    /timestamp:0 /out:$@ $(OBJS)
+	$(RUSTC) $(FLAGS) boot.rs -o $@
 
 check: $(EFI)
 	$(PYTHON) tests/check.py $(EFI)

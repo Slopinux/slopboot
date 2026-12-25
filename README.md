@@ -2,8 +2,9 @@
 
 Small x86-64 UEFI bootloader for [Slopinux](https://github.com/Slopinux/slopinux).
 It loads one Linux EFI stub kernel from the same EFI System Partition (ESP),
-with an optional initramfs. Freestanding C17, original EFI declarations, no
-runtime libraries or UEFI SDK. The firmware supplies filesystem and image
+with an optional initramfs. Freestanding Rust (`no_std`, no crates), original
+EFI declarations, no UEFI SDK. Only the toolchain's `core` and
+`compiler_builtins` are linked. The firmware supplies filesystem and image
 services. Linux handles the final transition out of UEFI boot services.
 
 ## Build and test
@@ -13,8 +14,11 @@ make check
 make firmware-test OVMF=/usr/share/edk2/x64/OVMF.4m.fd
 ```
 
-`make` needs Clang with the x64 Windows target and LLD's `lld-link`. The
-target selects the calling convention and PE/COFF format required by UEFI.
+`make` needs stable Rust 1.96.0 or newer with the UEFI target:
+`rustup target add x86_64-unknown-uefi`. The target selects the calling
+convention and PE/COFF format required by UEFI, and links with the `rust-lld`
+that comes with the toolchain. `RUSTC=` selects another compiler. Cargo is
+not used.
 `make check` uses Python 3 to verify the resulting `build/BOOTX64.EFI`,
 including machine, subsystem, entry point, imports, relocations and section
 permissions. `make firmware-test` adds eight error cases using QEMU x86-64
